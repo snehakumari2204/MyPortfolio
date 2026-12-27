@@ -237,7 +237,14 @@ if (contactForm) {
                 })
             });
 
-            const result = await response.json();
+            const responseText = await response.text();
+            let result;
+
+            try {
+                result = JSON.parse(responseText);
+            } catch (error) {
+                throw new Error("The contact service is unavailable. Please try again later.");
+            }
 
             if (!response.ok || !result.success) {
                 throw new Error(result.message || "The message could not be sent.");
