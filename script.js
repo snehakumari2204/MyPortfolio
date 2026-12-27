@@ -169,15 +169,18 @@ window.addEventListener("resize", () => {
 
 updateActiveNavLink();
 
-// Validate the contact fields before allowing the mailto form to open.
+// Validate the contact fields and submit them to the SMTP backend.
 const contactForm = document.querySelector(".contact-form");
 
 if (contactForm) {
     const nameField = contactForm.querySelector("#name");
     const emailField = contactForm.querySelector("#email");
+    const subjectField = contactForm.querySelector("#subject");
     const messageField = contactForm.querySelector("#message");
+    const formStatus = contactForm.querySelector("#contact-form-note");
+    const submitButton = contactForm.querySelector('button[type="submit"]');
 
-    [nameField, emailField, messageField].forEach((field) => {
+    [nameField, emailField, subjectField, messageField].forEach((field) => {
         if (!field) {
             return;
         }
@@ -187,7 +190,8 @@ if (contactForm) {
         });
     });
 
-    contactForm.addEventListener("submit", (event) => {
+    contactForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
         let isValid = true;
 
         if (nameField && nameField.value.trim() === "") {
@@ -200,19 +204,53 @@ if (contactForm) {
             isValid = false;
         }
 
+        if (subjectField && subjectField.value.trim() === "") {
+            subjectField.setCustomValidity("Please enter a subject.");
+            isValid = false;
+        }
+
         if (messageField && messageField.value.trim() === "") {
             messageField.setCustomValidity("Please enter a message.");
             isValid = false;
         }
 
         if (!isValid || !contactForm.checkValidity()) {
-            event.preventDefault();
             contactForm.reportValidity();
             return;
         }
 
-        // The existing mailto action opens the user's email application.
-        // No success message is shown because the website cannot confirm delivery.
+        submitButton.disabled = true;
+        submitButton.textContent = "Sending...";
+        formStatus.textContent = "Sending your message...";
+
+        try {
+            const response = await fetch(contactForm.action, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    name: nameField.value.trim(),
+                    email: emailField.value.trim(),
+                    subject: subjectField.value.trim(),
+                    message: messageField.value.trim()
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "The message could not be sent.");
+            }
+
+            contactForm.reset();
+            formStatus.textContent = result.message;
+        } catch (error) {
+            formStatus.textContent = error.message || "The message could not be sent.";
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Send Message";
+        }
     });
 }
 
